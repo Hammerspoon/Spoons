@@ -238,7 +238,8 @@ end
 -- When the plan cannot give every window its minimum, windows regroup into columns, left to right
 -- in the order of the plan, stacked inside each column. Every way of cutting that order into
 -- columns is tried (a screen holds a handful of windows, so it is cheap) and the one kept is the
--- one with the most columns that fits, closest to the plan. A size an app never refused counts
+-- one that changes the plan least (fewest windows joining or leaving a column), then the one
+-- with most columns. A size an app never refused counts
 -- as minSide. Column edges then move to the nearest half, third or quarter that still fits.
 local function fitColumns(S, plan, mins, o)
   local W, H = S.x2 - S.x, S.y2 - S.y
@@ -252,7 +253,13 @@ local function fitColumns(S, plan, mins, o)
   local function wMin(p) local m = mins[p.id] return math.min((m and m.w) or o.minSide, W) end
   local function hMin(p) local m = mins[p.id] return (m and m.h) or o.minSide end
   local n = #items
+  -- 2^(n-1) ways to try: past a dozen windows on one screen, keep the plan as it is
+  if n > 12 then return nil end
+  -- in the plan, does item i share its column with item i + 1?
+  local together = {}
+  for i = 1, n - 1 do together[i] = items[i].x == items[i + 1].x and items[i].w == items[i + 1].w end
   local best, bestCols, bestCost
+  local least, leastOver, leastCost
   for mask = 0, 2 ^ (n - 1) - 1 do
     -- bit i set: a new column starts after item i
     local cols, cur = {}, { items[1] }
@@ -261,20 +268,31 @@ local function fitColumns(S, plan, mins, o)
       cur[#cur + 1] = items[i]
     end
     cols[#cols + 1] = cur
-    local totalW, ok, cost, x = 0, true, 0, S.x
+    local totalW, ok, cost = 0, true, 0
+    for i = 1, n - 1 do
+      if (math.floor(mask / 2 ^ (i - 1)) % 2 == 0) ~= together[i] then cost = cost + 1 end
+    end
     for _, c in ipairs(cols) do
-      local mw, mh, left = 0, 0, math.huge
-      for _, p in ipairs(c) do mw = math.max(mw, wMin(p)); mh = mh + hMin(p); left = math.min(left, p.x) end
+      local mw, mh = 0, 0
+      for _, p in ipairs(c) do mw = math.max(mw, wMin(p)); mh = mh + hMin(p) end
       if mh > H then ok = false end
       totalW = totalW + mw
-      cost = cost + math.abs(left - x)
-      x = x + mw
     end
-    if ok and totalW <= W and (best == nil or #cols > bestCols or (#cols == bestCols and cost < bestCost)) then
+    if ok and totalW <= W and (best == nil or cost < bestCost or (cost == bestCost and #cols > bestCols)) then
       best, bestCols, bestCost = cols, #cols, cost
     end
+    -- when nothing fits, the arrangement that overflows least, so windows overlap as little as possible
+    local over = math.max(0, totalW - W)
+    for _, c in ipairs(cols) do
+      local mh = 0
+      for _, p in ipairs(c) do mh = mh + hMin(p) end
+      over = over + math.max(0, mh - H)
+    end
+    if leastOver == nil or over < leastOver or (over == leastOver and cost < leastCost) then
+      least, leastOver, leastCost = cols, over, cost
+    end
   end
-  if not best then return nil end
+  best = best or least
   -- widths: each column its minimum plus a share of what is left, in proportion to the plan
   local mw, weight, sumW, free = {}, {}, 0, W
   for i, c in ipairs(best) do
@@ -301,10 +319,16 @@ local function fitColumns(S, plan, mins, o)
     table.sort(c, function(a, b) return a.y < b.y end)
     local mh = {}
     for k, p in ipairs(c) do mh[k] = hMin(p) end
+    local hs_ = shares(H, mh)
+    -- taller than the screen at their minimums: they overlap by equal amounts, never past the bottom
+    local sum = 0
+    for _, h in ipairs(hs_) do sum = sum + h end
+    local squeeze = (#hs_ > 1 and sum > H) and (sum - H) / (#hs_ - 1) or 0
     local y = S.y
-    for k, h in ipairs(shares(H, mh)) do
-      out[c[k].id] = { x = edges[i], y = y, w = edges[i + 1] - edges[i], h = h }
-      y = y + h
+    for k, h in ipairs(hs_) do
+      h = math.min(h, H)
+      out[c[k].id] = { x = edges[i], y = round(y), w = edges[i + 1] - edges[i], h = h }
+      y = y + h - squeeze
     end
   end
   local result = { fitted = true }
