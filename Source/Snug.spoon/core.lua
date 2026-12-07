@@ -212,10 +212,150 @@ local function merge(opts)
   return o
 end
 
--- screen: {x, y, w, h}. wins: { {id=..., x=, y=, w=, h=}, ... } front-most first.
+-- Split a length among items with a minimum each: equal shares, an item whose minimum is larger
+-- keeps its minimum and the others share what is left. Returns the lengths, in order.
+local function shares(total, mins)
+  local n, fixed = #mins, {}
+  while true do
+    local free, left = total, n
+    for i = 1, n do if fixed[i] then free, left = free - mins[i], left - 1 end end
+    local each = left > 0 and math.floor(free / left) or 0
+    local grew = false
+    for i = 1, n do
+      if not fixed[i] and mins[i] > each then fixed[i] = true; grew = true end
+    end
+    if not grew then
+      local out, used = {}, 0
+      for i = 1, n do out[i] = fixed[i] and mins[i] or each; used = used + out[i] end
+      -- the last flexible item takes the points that rounding left over
+      for i = n, 1, -1 do if not fixed[i] then out[i] = out[i] + total - used; break end end
+      return out
+    end
+  end
+end
+
+-- Some apps have a minimum size (Topics will not go below 800x600 points, Spotify 336 wide).
+-- When the plan cannot give every window its minimum, windows regroup into columns, left to right
+-- in the order of the plan, stacked inside each column. Every way of cutting that order into
+-- columns is tried (a screen holds a handful of windows, so it is cheap) and the one kept is the
+-- one with the most columns that fits, closest to the plan. A size an app never refused counts
+-- as minSide. Column edges then move to the nearest half, third or quarter that still fits.
+local function fitColumns(S, plan, mins, o)
+  local W, H = S.x2 - S.x, S.y2 - S.y
+  local items = {}
+  for _, p in ipairs(plan) do items[#items + 1] = p end
+  table.sort(items, function(a, b)
+    local ca, cb = a.x + a.w / 2, b.x + b.w / 2
+    if math.abs(ca - cb) > 2 then return ca < cb end
+    return a.y < b.y
+  end)
+  local function wMin(p) local m = mins[p.id] return math.min((m and m.w) or o.minSide, W) end
+  local function hMin(p) local m = mins[p.id] return (m and m.h) or o.minSide end
+  local n = #items
+  local best, bestCols, bestCost
+  for mask = 0, 2 ^ (n - 1) - 1 do
+    -- bit i set: a new column starts after item i
+    local cols, cur = {}, { items[1] }
+    for i = 2, n do
+      if math.floor(mask / 2 ^ (i - 2)) % 2 == 1 then cols[#cols + 1] = cur; cur = {} end
+      cur[#cur + 1] = items[i]
+    end
+    cols[#cols + 1] = cur
+    local totalW, ok, cost, x = 0, true, 0, S.x
+    for _, c in ipairs(cols) do
+      local mw, mh, left = 0, 0, math.huge
+      for _, p in ipairs(c) do mw = math.max(mw, wMin(p)); mh = mh + hMin(p); left = math.min(left, p.x) end
+      if mh > H then ok = false end
+      totalW = totalW + mw
+      cost = cost + math.abs(left - x)
+      x = x + mw
+    end
+    if ok and totalW <= W and (best == nil or #cols > bestCols or (#cols == bestCols and cost < bestCost)) then
+      best, bestCols, bestCost = cols, #cols, cost
+    end
+  end
+  if not best then return nil end
+  -- widths: each column its minimum plus a share of what is left, in proportion to the plan
+  local mw, weight, sumW, free = {}, {}, 0, W
+  for i, c in ipairs(best) do
+    mw[i], weight[i] = 0, 0
+    for _, p in ipairs(c) do mw[i] = math.max(mw[i], wMin(p)); weight[i] = math.max(weight[i], p.w) end
+    sumW, free = sumW + weight[i], free - mw[i]
+  end
+  local edges, x = { S.x }, S.x
+  for i = 1, #best do
+    x = (i == #best) and S.x2 or (x + mw[i] + math.floor(free * weight[i] / sumW))
+    edges[i + 1] = x
+  end
+  for i = 2, #best do
+    local lo, hi = edges[i - 1] + mw[i - 1], edges[i + 1] - mw[i]
+    local pick, d = edges[i], math.huge
+    for _, f in ipairs(o.fractions) do
+      local v = S.x + round(f * W)
+      if v >= lo and v <= hi and math.abs(v - edges[i]) < d then pick, d = v, math.abs(v - edges[i]) end
+    end
+    edges[i] = pick
+  end
+  local out = {}
+  for i, c in ipairs(best) do
+    table.sort(c, function(a, b) return a.y < b.y end)
+    local mh = {}
+    for k, p in ipairs(c) do mh[k] = hMin(p) end
+    local y = S.y
+    for k, h in ipairs(shares(H, mh)) do
+      out[c[k].id] = { x = edges[i], y = y, w = edges[i + 1] - edges[i], h = h }
+      y = y + h
+    end
+  end
+  local result = { fitted = true }
+  for _, p in ipairs(plan) do local r = out[p.id]; result[#result + 1] = { id = p.id, x = r.x, y = r.y, w = r.w, h = r.h } end
+  return result
+end
+
+-- True when a plan hides part of a window under another, leaves the screen, or gives a window
+-- less than the minimum size its app accepts.
+local function broken(S, plan, mins)
+  local tol = 4
+  for i, a in ipairs(plan) do
+    local m = mins[a.id] or {}
+    if a.w < (m.w or 0) - tol or a.h < (m.h or 0) - tol then return true end
+    if a.x < S.x - tol or a.y < S.y - tol or a.x + a.w > S.x2 + tol or a.y + a.h > S.y2 + tol then return true end
+    for j = i + 1, #plan do
+      local b = plan[j]
+      local ow = math.min(a.x + a.w, b.x + b.w) - math.max(a.x, b.x)
+      local oh = math.min(a.y + a.h, b.y + b.h) - math.max(a.y, b.y)
+      if ow > tol and oh > tol then return true end
+    end
+  end
+  return false
+end
+
+-- screen: {x, y, w, h}. wins: { {id=..., x=, y=, w=, h=, minW=, minH=}, ... } front-most first;
+-- minW/minH are optional, the smallest size the app accepted so far.
 -- rigid: set of ids whose app refused the size last time. Returns { {id=, x=, y=, w=, h=}, ... }
--- back-most first.
+-- back-most first, with `fitted = true` when the columns had to stack to respect minimum sizes.
 function M.planScreen(screen, wins, rigid, opts)
+  local mins, any = {}, false
+  for _, w in ipairs(wins) do
+    if (w.minW or 0) > 0 or (w.minH or 0) > 0 then mins[w.id] = { w = w.minW, h = w.minH }; any = true end
+  end
+  local plan = M.layout(screen, wins, rigid, opts)
+  if not any then return plan end
+  local S = R(screen.x, screen.y, screen.w, screen.h)
+  if not broken(S, plan, mins) then return plan end
+  local fitted = fitColumns(S, M.layout(screen, wins, nil, opts), mins, merge(opts))
+  if not fitted then return plan end   -- the minimums cannot fit this screen in any arrangement
+  -- one normal pass over the fitted layout puts its edges where a second press would, so pressing
+  -- again changes nothing
+  local again = {}
+  for i = #fitted, 1, -1 do again[#again + 1] = fitted[i] end
+  local settled = M.layout(screen, again, nil, opts)
+  if #settled ~= #fitted or broken(S, settled, mins) then return fitted end
+  settled.fitted = true
+  return settled
+end
+
+function M.layout(screen, wins, rigid, opts)
   local o = merge(opts)
   local S = R(screen.x, screen.y, screen.w, screen.h)
   local items = {}

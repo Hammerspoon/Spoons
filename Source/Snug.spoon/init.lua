@@ -57,14 +57,37 @@ local function screenOf(w)
   return (ok and s) or w:screen()
 end
 
--- Some apps ignore a height change that arrives together with a move: set it without animation
--- and, if the size did not stick, retry in steps.
+-- Shrink where it stands, then move, then grow. setFrame grows first: a window low on the upper
+-- display grew past its bottom edge, macOS handed it to the display below, and from then on every
+-- move was confined to that display (7/12: a Terminal sent to the top of the big monitor landed
+-- on the laptop). In this order the window never hangs over another display more than it did.
+-- Some apps ignore a height change that arrives together with a move: if the size did not
+-- stick, it is set once more.
 local function place(w, r)
-  w:setFrame(r, 0)
   local f = w:frame()
-  if math.abs(f.h - r.h) > 8 or math.abs(f.w - r.w) > 8 then
-    w:setSize(r.size, 0); w:setTopLeft(r.topleft, 0); w:setSize(r.size, 0)
+  if f.w > r.w or f.h > r.h then w:setSize(math.min(f.w, r.w), math.min(f.h, r.h)) end
+  w:setTopLeft(r.x, r.y)
+  w:setSize(r.w, r.h)
+  f = w:frame()
+  if math.abs(f.x - r.x) > 8 or math.abs(f.y - r.y) > 8 or math.abs(f.h - r.h) > 8 or math.abs(f.w - r.w) > 8 then
+    w:setTopLeft(r.x, r.y); w:setSize(r.w, r.h)
   end
+end
+
+-- Minimum sizes are a property of the app (Topics never goes below 800 points wide), so they are
+-- kept by bundle id in hs.settings and survive a reload.
+local MINS_KEY = "Snug.minimumSizes"
+local function appKey(w) local a = w:application() return a and (a:bundleID() or a:name()) end
+local function minsOf(w) local k = appKey(w) return k and (hs.settings.get(MINS_KEY) or {})[k] or {} end
+local function learnMin(w, dw, dh)
+  local k = appKey(w)
+  if not k then return end
+  local all = hs.settings.get(MINS_KEY) or {}
+  local m = all[k] or {}
+  if dw then m.w = math.max(m.w or 0, math.floor(dw)) end
+  if dh then m.h = math.max(m.h or 0, math.floor(dh)) end
+  all[k] = m
+  hs.settings.set(MINS_KEY, all)
 end
 
 --- Snug:plan([rigid]) -> table
@@ -85,7 +108,8 @@ function obj:plan(rigid)
         local key = s:id()
         if not byScreen[key] then byScreen[key] = { screen = s, wins = {}, byId = {} }; order[#order + 1] = key end
         local g, f = byScreen[key], w:frame()
-        g.wins[#g.wins + 1] = { id = w:id(), x = f.x, y = f.y, w = f.w, h = f.h }
+        local m = minsOf(w)
+        g.wins[#g.wins + 1] = { id = w:id(), x = f.x, y = f.y, w = f.w, h = f.h, minW = m.w, minH = m.h }
         g.byId[w:id()] = w
       end
     end
@@ -95,8 +119,9 @@ function obj:plan(rigid)
     local g = byScreen[key]
     local f = g.screen:frame()
     local sf = { x = f.x, y = f.y, w = f.w, h = f.h }
-    for _, p in ipairs(core.planScreen(sf, g.wins, rigid, self.options)) do
-      plan[#plan + 1] = { g.byId[p.id], hs.geometry.rect(p.x, p.y, p.w, p.h) }
+    local screenPlan = core.planScreen(sf, g.wins, rigid, self.options)
+    for _, p in ipairs(screenPlan) do
+      plan[#plan + 1] = { g.byId[p.id], hs.geometry.rect(p.x, p.y, p.w, p.h), fitted = screenPlan.fitted }
     end
   end
   return plan
@@ -116,18 +141,28 @@ function obj:tidy()
   local plan = self:plan()
   for _, p in ipairs(plan) do place(p[1], p[2]) end
   -- An app that refuses the size (minimum height, terminal character grid) becomes rigid,
-  -- and the rest is planned again around its real frame, once. Any refusal counts, even a
-  -- few points, otherwise a neighbour placed on the planned edge would overlap it.
-  local rigid, any = {}, false
-  for _, p in ipairs(plan) do
-    local f, t = p[1]:frame(), p[2]
-    if f.w > t.w + 2 or f.h > t.h + 2 then rigid[p[1]:id()] = true; any = true end
-  end
-  if any then
-    plan = self:plan(rigid)
+  -- and the rest is planned again around its real frame. Any refusal counts, even a few points,
+  -- otherwise a neighbour placed on the planned edge would overlap it. A refusal larger than a
+  -- couple of characters is the app's minimum size and is remembered: when the minimums cannot
+  -- all stand side by side, the plan stacks columns instead (fitColumns in core.lua), and that
+  -- new plan is checked the same way, for at most three rounds.
+  for _ = 1, 3 do
+    local rigid, any = {}, false
     for _, p in ipairs(plan) do
-      if rigid[p[1]:id()] then p[1]:setTopLeft(p[2].topleft, 0) else place(p[1], p[2]) end
+      local id, f, t = p[1]:id(), p[1]:frame(), p[2]
+      if f.w > t.w + 2 or f.h > t.h + 2 then rigid[id] = true; any = true end
+      if f.w > t.w + 20 or f.h > t.h + 20 then
+        learnMin(p[1], f.w > t.w + 20 and f.w or nil, f.h > t.h + 20 and f.h or nil)
+      end
     end
+    if not any then break end
+    plan = self:plan(rigid)
+    local fitted = false
+    for _, p in ipairs(plan) do
+      if p.fitted then fitted = true end
+      if rigid[p[1]:id()] and not p.fitted then p[1]:setTopLeft(p[2].topleft, 0) else place(p[1], p[2]) end
+    end
+    if not fitted then break end
   end
   if self.raise then
     -- back-most first, so the window that was in front ends up in front again
