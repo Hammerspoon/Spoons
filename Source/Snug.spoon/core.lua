@@ -354,8 +354,9 @@ local function broken(S, plan, mins)
   return false
 end
 
--- screen: {x, y, w, h}. wins: { {id=..., x=, y=, w=, h=, minW=, minH=}, ... } front-most first;
--- minW/minH are optional, the smallest size the app accepted so far.
+-- screen: {x, y, w, h}. wins: { {id=..., x=, y=, w=, h=, minW=, minH=, keep=}, ... } front-most
+-- first; minW/minH are optional, the smallest size the app accepted so far; keep tidies the window
+-- whatever its size.
 -- rigid: set of ids whose app refused the size last time. Returns { {id=, x=, y=, w=, h=}, ... }
 -- back-most first, with `fitted = true` when the columns had to stack to respect minimum sizes.
 function M.planScreen(screen, wins, rigid, opts)
@@ -385,7 +386,9 @@ function M.layout(screen, wins, rigid, opts)
   local items = {}
   for _, w in ipairs(wins) do
     local r = R(w.x, w.y, w.w, w.h)
-    if area(r) >= o.minArea * area(S) then
+    -- keep: a window Snug tidied before stays tidied even when it is now small (Snug may have
+    -- made it small to fit eleven windows on a laptop)
+    if w.keep or area(r) >= o.minArea * area(S) then
       local isRigid = rigid and rigid[w.id] or false
       if isRigid then
         -- a rigid window keeps its size: move it inside the screen without shrinking it

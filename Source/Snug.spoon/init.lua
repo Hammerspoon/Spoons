@@ -38,6 +38,9 @@ obj.raise = true
 --- Logger object used within the Spoon.
 obj.logger = hs.logger.new("Snug")
 
+-- Ids of the windows Snug has tidied, so a window it made small is not dropped later.
+obj._tidied = {}
+
 local function managed(self, w)
   if not (w:isStandard() and w:isVisible() and not w:isFullScreen()) then return false end
   return not self.filter or self.filter(w)
@@ -127,7 +130,7 @@ function obj:plan(rigid)
         if not byScreen[key] then byScreen[key] = { screen = s, wins = {}, byId = {} }; order[#order + 1] = key end
         local g, f = byScreen[key], w:frame()
         local m = minsOf(w)
-        g.wins[#g.wins + 1] = { id = w:id(), x = f.x, y = f.y, w = f.w, h = f.h, minW = m.w, minH = m.h }
+        g.wins[#g.wins + 1] = { id = w:id(), x = f.x, y = f.y, w = f.w, h = f.h, minW = m.w, minH = m.h, keep = self._tidied[w:id()] }
         g.byId[w:id()] = w
       end
     end
@@ -160,9 +163,16 @@ local function arrange(self)
     for _, p in ipairs(plan) do
       local id, f, t = p[1]:id(), p[1]:frame(), p[2]
       if f.w > t.w + 2 or f.h > t.h + 2 then
-        rigid[id] = true; any = true
         local mw, mh = minimumOf(p[1], f, t)
         if mw or mh then learnMin(p[1], mw, mh) end
+        -- not a minimum but a grid rounding up (Terminal): ask for as much less as it overshot,
+        -- so it rounds to a size that fits instead of covering its neighbour by a few points
+        local ow, oh = f.w > t.w + 2 and not mw, f.h > t.h + 2 and not mh
+        if ow or oh then
+          p[1]:setSize(ow and t.w - (f.w - t.w) or p[1]:frame().w, oh and t.h - (f.h - t.h) or p[1]:frame().h)
+        end
+        local g = p[1]:frame()
+        if g.w > t.w + 2 or g.h > t.h + 2 then rigid[id] = true; any = true end
       end
     end
     if not any then break end
@@ -203,6 +213,9 @@ function obj:tidy()
   local current = hs.window.focusedWindow()
   local before = hs.window.orderedWindows()
   local plan = arrange(self)
+  -- A window tidied once stays tidied, even if fitting many windows made it smaller than minArea:
+  -- otherwise the next pass ignores it and lets the others cover it.
+  for _, p in ipairs(plan) do self._tidied[p[1]:id()] = true end
   -- Apps that round sizes (a Terminal snaps to whole lines) can leave edges a few points off the
   -- plan; a second pass now saves a second press from moving anything.
   if not settled(self:plan()) then plan = arrange(self) end
