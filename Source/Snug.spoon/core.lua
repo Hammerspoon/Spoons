@@ -16,7 +16,9 @@ local M = {}
 M.defaults = {
   snap = 0.04,       -- snap tolerance, as a fraction of the screen
   snapFinal = 0.06,  -- wider tolerance for the last pass, after gaps are closed
-  minArea = 0.08,    -- smaller windows (palettes, mini players) are left alone
+  -- smaller windows (palettes, mini players, picture in picture) are left alone. 2%, not more: on
+  -- a 34" monitor a 580x385 Terminal is under 5% and is still a window you work in (7/12)
+  minArea = 0.02,
   overlap = 0.5,     -- overlapping more than this share of the smaller one: they split the area
   cuts = { 1/3, 1/2, 2/3 },
   fractions = { 0, 1/4, 1/3, 1/2, 2/3, 3/4, 1 },
