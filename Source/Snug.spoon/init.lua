@@ -43,6 +43,20 @@ local function managed(self, w)
   return not self.filter or self.filter(w)
 end
 
+-- The screen a window belongs to. With "Displays have separate Spaces" (the macOS default) a window
+-- dragged to another display belongs to the display it was dropped on, even when most of its frame
+-- still lies on the old one (macOS just doesn't draw that part). w:screen() goes by the largest
+-- overlap and would send the window back, so the window's Space decides first.
+local function screenOf(w)
+  local ok, s = pcall(function()
+    if not hs.spaces.screensHaveSeparateSpaces() then return nil end
+    local spaces = hs.spaces.windowSpaces(w)
+    local uuid = spaces and spaces[1] and hs.spaces.spaceDisplay(spaces[1])
+    return uuid and hs.screen.find(uuid)
+  end)
+  return (ok and s) or w:screen()
+end
+
 -- Some apps ignore a height change that arrives together with a move: set it without animation
 -- and, if the size did not stick, retry in steps.
 local function place(w, r)
@@ -66,7 +80,7 @@ function obj:plan(rigid)
   local byScreen, order = {}, {}
   for _, w in ipairs(hs.window.orderedWindows()) do
     if managed(self, w) then
-      local s = w:screen()
+      local s = screenOf(w)
       if s then
         local key = s:id()
         if not byScreen[key] then byScreen[key] = { screen = s, wins = {}, byId = {} }; order[#order + 1] = key end
