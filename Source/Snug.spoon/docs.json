@@ -1,0 +1,266 @@
+[
+  {
+    "Command": [],
+    "Constant": [],
+    "Constructor": [],
+    "Deprecated": [],
+    "Field": [],
+    "Function": [],
+    "Method": [
+      {
+        "def": "Snug:bindHotkeys(mapping) -> Snug",
+        "desc": "Binds hotkeys for Snug.",
+        "doc": "Binds hotkeys for Snug.\n\nParameters:\n * mapping - A table with a `tidy` key, e.g. `{ tidy = { {\"ctrl\", \"alt\", \"cmd\"}, \"space\" } }`\n\nReturns:\n * The Snug object",
+        "examples": [],
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "151",
+        "name": "bindHotkeys",
+        "notes": [],
+        "parameters": [
+          " * mapping - A table with a `tidy` key, e.g. `{ tidy = { {\"ctrl\", \"alt\", \"cmd\"}, \"space\" } }`"
+        ],
+        "returns": [
+          " * The Snug object"
+        ],
+        "signature": "Snug:bindHotkeys(mapping) -> Snug",
+        "stripped_doc": "",
+        "type": "Method"
+      },
+      {
+        "def": "Snug:dryRun() -> string",
+        "desc": "Describes what `tidy()` would move, without moving anything.",
+        "doc": "Describes what `tidy()` would move, without moving anything.\n\nParameters:\n * None\n\nReturns:\n * A string with one line per window: where it is and where it would go\n\nNotes:\n * From a terminal: `hs -c 'print(spoon.Snug:dryRun())'` (needs `require(\"hs.ipc\")`)",
+        "examples": [],
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "128",
+        "name": "dryRun",
+        "notes": [
+          " * From a terminal: `hs -c 'print(spoon.Snug:dryRun())'` (needs `require(\"hs.ipc\")`)"
+        ],
+        "parameters": [
+          " * None"
+        ],
+        "returns": [
+          " * A string with one line per window: where it is and where it would go"
+        ],
+        "signature": "Snug:dryRun() -> string",
+        "stripped_doc": "",
+        "type": "Method"
+      },
+      {
+        "def": "Snug:plan([rigid]) -> table",
+        "desc": "Computes what `tidy()` would do, without moving anything.",
+        "doc": "Computes what `tidy()` would do, without moving anything.\n\nParameters:\n * rigid - An optional set of window ids that must keep their size\n\nReturns:\n * A table of `{ hs.window, hs.geometry rect }` pairs, back-most window first",
+        "examples": [],
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "56",
+        "name": "plan",
+        "notes": [],
+        "parameters": [
+          " * rigid - An optional set of window ids that must keep their size"
+        ],
+        "returns": [
+          " * A table of `{ hs.window, hs.geometry rect }` pairs, back-most window first"
+        ],
+        "signature": "Snug:plan([rigid]) -> table",
+        "stripped_doc": "",
+        "type": "Method"
+      },
+      {
+        "def": "Snug:tidy() -> Snug",
+        "desc": "Tidies every window on every screen, then brings them to the front.",
+        "doc": "Tidies every window on every screen, then brings them to the front.\n\nParameters:\n * None\n\nReturns:\n * The Snug object",
+        "examples": [],
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "91",
+        "name": "tidy",
+        "notes": [],
+        "parameters": [
+          " * None"
+        ],
+        "returns": [
+          " * The Snug object"
+        ],
+        "signature": "Snug:tidy() -> Snug",
+        "stripped_doc": "",
+        "type": "Method"
+      }
+    ],
+    "Variable": [
+      {
+        "def": "Snug.filter",
+        "desc": "Optional function that receives an `hs.window` and returns false to leave it alone. Default nil: every standard, visible, non full screen window is tidied.",
+        "doc": "Optional function that receives an `hs.window` and returns false to leave it alone. Default nil: every standard, visible, non full screen window is tidied.",
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "26",
+        "name": "filter",
+        "signature": "Snug.filter",
+        "stripped_doc": "",
+        "type": "Variable"
+      },
+      {
+        "def": "Snug.logger",
+        "desc": "Logger object used within the Spoon.",
+        "doc": "Logger object used within the Spoon.",
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "36",
+        "name": "logger",
+        "signature": "Snug.logger",
+        "stripped_doc": "",
+        "type": "Variable"
+      },
+      {
+        "def": "Snug.options",
+        "desc": "Table of tuning options. Every key and its default is listed at the top of `core.lua`. Example: `spoon.Snug.options.minArea = 0.05`",
+        "doc": "Table of tuning options. Every key and its default is listed at the top of `core.lua`. Example: `spoon.Snug.options.minArea = 0.05`",
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "21",
+        "name": "options",
+        "signature": "Snug.options",
+        "stripped_doc": "",
+        "type": "Variable"
+      },
+      {
+        "def": "Snug.raise",
+        "desc": "Boolean. If true (default), tidied windows are brought to the front and focus goes back to the window you were using.",
+        "doc": "Boolean. If true (default), tidied windows are brought to the front and focus goes back to the window you were using.",
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "31",
+        "name": "raise",
+        "signature": "Snug.raise",
+        "stripped_doc": "",
+        "type": "Variable"
+      }
+    ],
+    "desc": "One hotkey that tidies the windows you already have, instead of forcing a preset layout.",
+    "doc": "One hotkey that tidies the windows you already have, instead of forcing a preset layout.\nIt reads the layout you made by hand and makes it clean: edges on halves, thirds and quarters,\nno gaps, no window hidden under another, nothing off screen, everything brought to the front.\nNothing moves until you press the hotkey: no watchers, no auto tiling.\n\nDownload: https://github.com/zorahrel/Snug.spoon",
+    "items": [
+      {
+        "def": "Snug:bindHotkeys(mapping) -> Snug",
+        "desc": "Binds hotkeys for Snug.",
+        "doc": "Binds hotkeys for Snug.\n\nParameters:\n * mapping - A table with a `tidy` key, e.g. `{ tidy = { {\"ctrl\", \"alt\", \"cmd\"}, \"space\" } }`\n\nReturns:\n * The Snug object",
+        "examples": [],
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "151",
+        "name": "bindHotkeys",
+        "notes": [],
+        "parameters": [
+          " * mapping - A table with a `tidy` key, e.g. `{ tidy = { {\"ctrl\", \"alt\", \"cmd\"}, \"space\" } }`"
+        ],
+        "returns": [
+          " * The Snug object"
+        ],
+        "signature": "Snug:bindHotkeys(mapping) -> Snug",
+        "stripped_doc": "",
+        "type": "Method"
+      },
+      {
+        "def": "Snug:dryRun() -> string",
+        "desc": "Describes what `tidy()` would move, without moving anything.",
+        "doc": "Describes what `tidy()` would move, without moving anything.\n\nParameters:\n * None\n\nReturns:\n * A string with one line per window: where it is and where it would go\n\nNotes:\n * From a terminal: `hs -c 'print(spoon.Snug:dryRun())'` (needs `require(\"hs.ipc\")`)",
+        "examples": [],
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "128",
+        "name": "dryRun",
+        "notes": [
+          " * From a terminal: `hs -c 'print(spoon.Snug:dryRun())'` (needs `require(\"hs.ipc\")`)"
+        ],
+        "parameters": [
+          " * None"
+        ],
+        "returns": [
+          " * A string with one line per window: where it is and where it would go"
+        ],
+        "signature": "Snug:dryRun() -> string",
+        "stripped_doc": "",
+        "type": "Method"
+      },
+      {
+        "def": "Snug.filter",
+        "desc": "Optional function that receives an `hs.window` and returns false to leave it alone. Default nil: every standard, visible, non full screen window is tidied.",
+        "doc": "Optional function that receives an `hs.window` and returns false to leave it alone. Default nil: every standard, visible, non full screen window is tidied.",
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "26",
+        "name": "filter",
+        "signature": "Snug.filter",
+        "stripped_doc": "",
+        "type": "Variable"
+      },
+      {
+        "def": "Snug.logger",
+        "desc": "Logger object used within the Spoon.",
+        "doc": "Logger object used within the Spoon.",
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "36",
+        "name": "logger",
+        "signature": "Snug.logger",
+        "stripped_doc": "",
+        "type": "Variable"
+      },
+      {
+        "def": "Snug.options",
+        "desc": "Table of tuning options. Every key and its default is listed at the top of `core.lua`. Example: `spoon.Snug.options.minArea = 0.05`",
+        "doc": "Table of tuning options. Every key and its default is listed at the top of `core.lua`. Example: `spoon.Snug.options.minArea = 0.05`",
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "21",
+        "name": "options",
+        "signature": "Snug.options",
+        "stripped_doc": "",
+        "type": "Variable"
+      },
+      {
+        "def": "Snug:plan([rigid]) -> table",
+        "desc": "Computes what `tidy()` would do, without moving anything.",
+        "doc": "Computes what `tidy()` would do, without moving anything.\n\nParameters:\n * rigid - An optional set of window ids that must keep their size\n\nReturns:\n * A table of `{ hs.window, hs.geometry rect }` pairs, back-most window first",
+        "examples": [],
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "56",
+        "name": "plan",
+        "notes": [],
+        "parameters": [
+          " * rigid - An optional set of window ids that must keep their size"
+        ],
+        "returns": [
+          " * A table of `{ hs.window, hs.geometry rect }` pairs, back-most window first"
+        ],
+        "signature": "Snug:plan([rigid]) -> table",
+        "stripped_doc": "",
+        "type": "Method"
+      },
+      {
+        "def": "Snug.raise",
+        "desc": "Boolean. If true (default), tidied windows are brought to the front and focus goes back to the window you were using.",
+        "doc": "Boolean. If true (default), tidied windows are brought to the front and focus goes back to the window you were using.",
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "31",
+        "name": "raise",
+        "signature": "Snug.raise",
+        "stripped_doc": "",
+        "type": "Variable"
+      },
+      {
+        "def": "Snug:tidy() -> Snug",
+        "desc": "Tidies every window on every screen, then brings them to the front.",
+        "doc": "Tidies every window on every screen, then brings them to the front.\n\nParameters:\n * None\n\nReturns:\n * The Snug object",
+        "examples": [],
+        "file": "/Users/zorahrel/.jcode/scratch/lint/Snug.spoon/init.lua",
+        "lineno": "91",
+        "name": "tidy",
+        "notes": [],
+        "parameters": [
+          " * None"
+        ],
+        "returns": [
+          " * The Snug object"
+        ],
+        "signature": "Snug:tidy() -> Snug",
+        "stripped_doc": "",
+        "type": "Method"
+      }
+    ],
+    "name": "Snug",
+    "stripped_doc": "It reads the layout you made by hand and makes it clean: edges on halves, thirds and quarters,\nno gaps, no window hidden under another, nothing off screen, everything brought to the front.\nNothing moves until you press the hotkey: no watchers, no auto tiling.\n\nDownload: https://github.com/zorahrel/Snug.spoon",
+    "submodules": [],
+    "type": "Module"
+  }
+]
