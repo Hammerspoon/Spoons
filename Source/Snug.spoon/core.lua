@@ -76,8 +76,10 @@ local function cutAxis(front, back, frontRigid, backRigid, ax, S, o)
   local origin, size = S[lo], S[hi] - S[lo]
   local first, second = front, back
   if back[lo] < front[lo] or (back[lo] == front[lo] and back[hi] < front[hi]) then first, second = back, front end
-  local firstRigid = (first == front) and frontRigid or backRigid
-  local secondRigid = (first == front) and backRigid or frontRigid
+  -- explicit branch: `cond and false or true` would turn a false flag into true
+  local firstRigid, secondRigid
+  if first == front then firstRigid, secondRigid = frontRigid, backRigid
+  else firstRigid, secondRigid = backRigid, frontRigid end
   local cut
   if firstRigid then cut = first[hi]
   elseif secondRigid then cut = second[lo]

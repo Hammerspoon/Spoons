@@ -99,16 +99,15 @@ end
 ---  * The Snug object
 function obj:tidy()
   local current = hs.window.focusedWindow()
-  local saved = hs.window.animationDuration
-  hs.window.animationDuration = 0
   local plan = self:plan()
   for _, p in ipairs(plan) do place(p[1], p[2]) end
   -- An app that refuses the size (minimum height, terminal character grid) becomes rigid,
-  -- and the rest is planned again around it, once.
+  -- and the rest is planned again around its real frame, once. Any refusal counts, even a
+  -- few points, otherwise a neighbour placed on the planned edge would overlap it.
   local rigid, any = {}, false
   for _, p in ipairs(plan) do
     local f, t = p[1]:frame(), p[2]
-    if f.w > t.w + 24 or f.h > t.h + 24 then rigid[p[1]:id()] = true; any = true end
+    if f.w > t.w + 2 or f.h > t.h + 2 then rigid[p[1]:id()] = true; any = true end
   end
   if any then
     plan = self:plan(rigid)
@@ -121,7 +120,6 @@ function obj:tidy()
     for _, p in ipairs(plan) do p[1]:focus() end
     if current then current:focus() end
   end
-  hs.window.animationDuration = saved
   return self
 end
 
